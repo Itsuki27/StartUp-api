@@ -2,16 +2,19 @@
 using StartUp_api.DTOs.Users;
 using StartUp_api.Repositories.Interfaces;
 using StartUp_api.Models;
+using StartUp_api.Helpers;
 
 namespace StartUp_api.Services
 {
     public class UserService : IUserService
     {
         private readonly IUserRepository _userRepository;
+        private readonly JwtHelper _jwtHelper;
 
-        public UserService(IUserRepository userRepository)
+        public UserService(IUserRepository userRepository, JwtHelper jwtHelper)
         {
             _userRepository = userRepository;
+            _jwtHelper = jwtHelper;
         }
 
         // Get all users
@@ -26,9 +29,7 @@ namespace StartUp_api.Services
         {
             var user = await _userRepository.GetByIdAsync(id);
             if (user == null)
-            {
-                return null;
-            }
+                throw new KeyNotFoundException("User not found");
 
             return MapToDto(user);
         }
@@ -59,19 +60,22 @@ namespace StartUp_api.Services
         }
 
         // Login user
+        // Returns JWT token if successful
         public async Task<string> LoginAsync(LoginDto dto)
         {
             // Check if user exists
             var user = await _userRepository.GetByEmailAsync(dto.EmailAddress);
             if (user == null)
-                throw new Exception("Invalid email or password");
+                throw new UnauthorizedAccessException(
+                        "Invalid email or password");
 
             // Verify password
             if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
-                throw new Exception("Invalid email or password");
+                throw new UnauthorizedAccessException(
+                      "Invalid email or password");
 
-            // Return success (JWT token will be added later)
-            return "Login successful";
+            // Generate JWT token
+            return _jwtHelper.GenerateToken(user);
         }
 
         // Update user
@@ -79,7 +83,7 @@ namespace StartUp_api.Services
         {
             var user = await _userRepository.GetByIdAsync(id);
             if (user == null)
-                throw new Exception("User not found");
+                throw new KeyNotFoundException("User not found");
 
             // Only update fields that are provided
             if (dto.FirstName != null) user.FirstName = dto.FirstName;
@@ -95,7 +99,7 @@ namespace StartUp_api.Services
         {
             var exists = await _userRepository.GetByIdAsync(id);
             if (exists == null)
-                throw new Exception("User not found");
+                throw new KeyNotFoundException("User not found");
 
             return await _userRepository.DeleteAsync(id);
         }
@@ -105,11 +109,12 @@ namespace StartUp_api.Services
         {
             var user = await _userRepository.GetByIdAsync(id);
             if (user == null)
-                throw new Exception("User not found");
+                throw new KeyNotFoundException("User not found");
 
             // Verify current password
             if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
-                throw new Exception("Current password is incorrect");
+                throw new UnauthorizedAccessException("Current password is incorrect");
+
 
             // Hash new password
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);

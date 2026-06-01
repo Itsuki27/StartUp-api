@@ -1,0 +1,67 @@
+﻿using System.Net;
+using System.Text.Json;
+
+namespace StartUp_api.Middlewares
+{
+    public class ExceptionMiddleware
+    {
+        private readonly RequestDelegate _next;
+        private readonly ILogger<ExceptionMiddleware> _logger;
+
+        public ExceptionMiddleware(RequestDelegate next,
+            ILogger<ExceptionMiddleware> logger)
+        {
+            _next = next;
+            _logger = logger;
+        }
+
+        public async Task InvokeAsync(HttpContext context)
+        {
+            try
+            {
+                await _next(context);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                await HandleExceptionAsync(context, ex);
+            }
+        }
+
+        private static async Task HandleExceptionAsync(
+            HttpContext context, Exception ex)
+        {
+            context.Response.ContentType = "application/json";
+
+            var response = new
+            {
+                message = ex switch
+                {
+                    KeyNotFoundException => ex.Message,
+                    UnauthorizedAccessException => ex.Message,
+                    ArgumentException => ex.Message,
+                    _ => "An unexpected error occurred"
+                }
+            };
+
+            context.Response.StatusCode = ex switch
+            {
+                KeyNotFoundException =>
+                    (int)HttpStatusCode.NotFound,
+                UnauthorizedAccessException =>
+                    (int)HttpStatusCode.Unauthorized,
+                ArgumentException =>
+                    (int)HttpStatusCode.BadRequest,
+                _ => (int)HttpStatusCode.InternalServerError
+            };
+
+            var json = JsonSerializer.Serialize(response,
+                new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+                });
+
+            await context.Response.WriteAsync(json);
+        }
+    }
+}

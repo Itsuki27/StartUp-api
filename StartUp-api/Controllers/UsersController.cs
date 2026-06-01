@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using StartUp_api.DTOs.Users;
 using StartUp_api.Services.Interfaces;
 
@@ -16,114 +17,102 @@ namespace StartUp_api.Controllers
         }
 
         // GET: api/users
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
-            try
+            var users = await _userService.GetAllAsync();
+            return Ok(new
             {
-                var users = await _userService.GetAllAsync();
-                return Ok(users);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, ex.Message);
-            }
+                message = "Users retrieved successfully",
+                data = users
+            });
         }
 
         // GET: api/users/1
         [HttpGet("{id}")]
+        [Authorize]
         public async Task<IActionResult> GetById(int id)
         {
-            try
-            {
-                var user = await _userService.GetByIdAsync(id);
-                if (user == null)
-                    return NotFound("User not found");
-                return Ok(user);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, ex.Message);
-            }
+            var user = await _userService.GetByIdAsync(id);
+            if (user == null)
+                return NotFound(new
+                {
+                    message = "User not found"
+                });
 
+            return Ok(new
+            {
+                message = "User retrieved successfully",
+                data = user
+            });
         }
 
         // POST: api/users/register
         [HttpPost("register")]
         public async Task<IActionResult> Register(RegisterDto dto)
         {
-            try
+            var user = await _userService.RegisterAsync(dto);
+            return CreatedAtAction(nameof(GetById), new { id = user.Id }, new
             {
-                var user = await _userService.RegisterAsync(dto);
-                return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, ex.Message);
-            }
+                message = "User registered successfully",
+                data = user
+            });
         }
 
         // POST: api/users/login
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginDto dto)
         {
-            try
+            var token = await _userService.LoginAsync(dto);
+            return Ok(new
             {
-                var token = await _userService.LoginAsync(dto);
-                return Ok(new { token });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, ex.Message);
-            }
-
+                message = "Login successful",
+                token
+            });
 
         }
 
         // PUT: api/users/1
         [HttpPut("{id}")]
+        [Authorize]
         public async Task<IActionResult> Update(int id, UpdateUserDto dto)
         {
-            try
+            var user = await _userService.UpdateAsync(id, dto);
+            return Ok(new
             {
-                var user = await _userService.UpdateAsync(id, dto);
-                return Ok(user);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, ex.Message);
-            }
+                message = "User updated successfully",
+                data = user
+            });
 
         }
 
         // DELETE: api/users/1
         [HttpDelete("{id}")]
+        [Authorize]
         public async Task<IActionResult> Delete(int id)
         {
-            try
+
+            var success = await _userService.DeleteAsync(id);
+            return Ok(new
             {
-                var success = await _userService.DeleteAsync(id);
-                return Ok(new { message = "User deleted successfully" });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, ex.Message);
-            }
+                message = "User deleted successfully"
+            });
+
+
         }
 
         // PUT: api/users/1/change-password
         [HttpPut("{id}/change-password")]
+        [Authorize]
         public async Task<IActionResult> ChangePassword(int id, ChangePasswordDto dto)
         {
-            try
+            var success = await _userService.ChangePasswordAsync(id, dto);
+            return Ok(new
             {
-                var success = await _userService.ChangePasswordAsync(id, dto);
-                return Ok(new { message = "Password changed successfully" });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, ex.Message);
-            }
+                message = "Password changed successfully"
+            });
+
         }
     }
 }
